@@ -20,6 +20,7 @@ services:
         no_proxy: localhost,127.0.0.1,*.ign.fr
     environment: #runtime environment variables, set for the container
       - DEVICE=cuda
+      - PYTHONPATH=/dchan:/mast3r_ign
       # The NGC PyTorch base image forces TF32 in cuBLAS float32 matmuls (~1e-3 relative precision).
       # PyTorch3D camera transforms then lose ~6 px on aerial views (f~40000 px, depth~4500 m,
       # principal point far outside the thumbnail) and ~0.4 px on ground views. Keep full float32.
@@ -43,6 +44,7 @@ services:
       - ../.cache/huggingface:/root/.cache/huggingface
       - ${HOST_DATA_ROOT:-../../../data}/chantier_lilles/:/mast3r_ign/data/chantier_lilles
       - ${HOST_DATA_ROOT:-../../../data}/chantier_paris/:/mast3r_ign/data/chantier_paris
+      - ${HOST_DATA_ROOT:-../../../data}/chantier_paris_v2/:/mast3r_ign/data/chantier_paris_v2
       - /mnt:/mnt
       - mast3r_bash_history:/root/.bash_history_data
     devices:
