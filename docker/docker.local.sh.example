@@ -1,0 +1,15 @@
+# Copy to docker.local.sh and adjust for this machine.
+# This file is sourced as shell code: only use configuration you trust.
+
+# HOST_DCHAN_ROOT=/absolute/path/to/dchan
+# HOST_OUTPUT_DATA_ROOT=/absolute/path/to/output
+# HOST_INPUT_STEREOPOLIS_DATA_ROOT=/absolute/path/to/stereopolis
+# HOST_REFERENCE_DATA_ROOT=/absolute/path/to/reference
+# GPU_ID=0                          # GPU index, UUID, or all
+# TORCH_CUDA_ARCH_LIST="7.5"        # auto-detected if unset
+# HTTP_PROXY=http://proxy.example:3128
+# HTTPS_PROXY=http://proxy.example:3128
+# NO_PROXY=localhost,127.0.0.1
+# http_proxy="$HTTP_PROXY"
+# https_proxy="$HTTPS_PROXY"
+# no_proxy="$NO_PROXY"

@@ -3,27 +3,69 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
+source "$SCRIPT_DIR/docker_config"
+configure_docker
 
-cleanup_xhost() {
-	if [[ "${XHOST_ENABLED:-0}" -eq 1 ]]; then
-		xhost -local: >/dev/null 2>&1 || true
-	fi
+for path in "$HOST_MAST3R_IGN_ROOT" "$HOST_DCHAN_ROOT"; do
+    if [[ ! -d "$path" ]]; then
+        echo "Required mount does not exist: $path" >&2
+        exit 1
+    fi
+done
+
+run_options=()
+HOST_PATH_MAP="/mast3r_ign=$HOST_MAST3R_IGN_ROOT"$'\n'"/dchan=$HOST_DCHAN_ROOT"
+
+add_data_mount() {
+    local name="$1" host="$2" container="$3" mode="${4:-rw}"
+    [[ -n "$host" ]] || return 0
+    if [[ ! -d "$host" ]]; then
+        echo "$name does not exist: $host" >&2
+        exit 1
+    fi
+    host="$(realpath -e "$host")"
+    validate_mount_path "$host"
+    run_options+=(-v "$host:$container:$mode")
+    HOST_PATH_MAP+=$'\n'"$container=$host"
 }
 
-XHOST_ENABLED=0
-if [[ -n "${DISPLAY:-}" ]] && command -v xhost >/dev/null 2>&1; then
-	xhost +local: >/dev/null
-	XHOST_ENABLED=1
-	trap cleanup_xhost EXIT
+add_data_mount HOST_OUTPUT_DATA_ROOT "${HOST_OUTPUT_DATA_ROOT:-}" /mnt/store_dai
+add_data_mount HOST_INPUT_STEREOPOLIS_DATA_ROOT "${HOST_INPUT_STEREOPOLIS_DATA_ROOT:-}" /mnt/store_opolis ro
+add_data_mount HOST_REFERENCE_DATA_ROOT "${HOST_REFERENCE_DATA_ROOT:-}" /mnt/store_ref ro
+add_data_mount HOST_DATA_ROOT "${HOST_DATA_ROOT:-}" /mast3r_ign/data
+
+xauth_file=""
+cleanup() {
+    if [[ -n "$xauth_file" ]]; then
+        rm -f -- "$xauth_file"
+    fi
+}
+trap cleanup EXIT
+
+if [[ -n "${DISPLAY:-}" ]]; then
+    if ! command -v xauth >/dev/null; then
+        echo "X11 requires xauth on the Docker host; use DISPLAY= for headless execution" >&2
+        exit 1
+    fi
+    xauth_file="$(mktemp "${TMPDIR:-/tmp}/mast3r-xauth.XXXXXXXX")"
+    xauth_entries="$(xauth nlist "$DISPLAY")"
+    if [[ -z "$xauth_entries" ]]; then
+        echo "No X11 authentication cookie found for DISPLAY=$DISPLAY" >&2
+        exit 1
+    fi
+    printf '%s\n' "$xauth_entries" | sed 's/^..../ffff/' | xauth -f "$xauth_file" nmerge -
+    run_options+=(-e "DISPLAY=$DISPLAY" -e XAUTHORITY=/tmp/mast3r-xauth -v "$xauth_file:/tmp/mast3r-xauth:ro")
+    if [[ -d /tmp/.X11-unix ]]; then
+        run_options+=(-v /tmp/.X11-unix:/tmp/.X11-unix)
+    elif [[ "$DISPLAY" == :* || "$DISPLAY" == unix:* ]]; then
+        echo "Local X11 socket directory /tmp/.X11-unix is missing" >&2
+        exit 1
+    fi
+    [[ ! -e /dev/dri ]] || run_options+=(--device /dev/dri:/dev/dri)
+else
+    run_options+=(-e DISPLAY=)
 fi
 
-# Absolute host paths, used by docker-compose-cuda.yml for both volumes and HOST_PATH_MAP.
-export HOST_MAST3R_IGN_ROOT="$(realpath "$SCRIPT_DIR/..")"
-export HOST_DCHAN_ROOT="$(realpath -m "$SCRIPT_DIR/../../dchan")"
-export HOST_DATA_ROOT="$(realpath -m "$SCRIPT_DIR/../../../data")"
-
-docker compose -f docker-compose-cuda.yml run --build --rm \
-	-e DISPLAY="${DISPLAY:-}" \
-	-e HOST_DOCKER_DIR="$SCRIPT_DIR" \
-	-v /tmp/.X11-unix:/tmp/.X11-unix \
-	mast3r-cuda "$@"
+docker compose -f docker-compose-cuda.yml run --rm \
+    -e "HOST_PATH_MAP=$HOST_PATH_MAP" \
+    "${run_options[@]}" mast3r-cuda "$@"

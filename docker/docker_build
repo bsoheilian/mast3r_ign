@@ -4,4 +4,20 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
+source "$SCRIPT_DIR/docker_config"
+configure_docker
+
+if [[ -z "${TORCH_CUDA_ARCH_LIST:-}" ]]; then
+    if [[ "$GPU_ID" == all ]]; then
+        TORCH_CUDA_ARCH_LIST="$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader | sort -u | paste -sd ';' -)"
+    else
+        TORCH_CUDA_ARCH_LIST="$(nvidia-smi -i "$GPU_ID" --query-gpu=compute_cap --format=csv,noheader)"
+    fi
+    if [[ -z "$TORCH_CUDA_ARCH_LIST" ]]; then
+        echo "Could not detect GPU architecture; set TORCH_CUDA_ARCH_LIST" >&2
+        exit 1
+    fi
+fi
+export TORCH_CUDA_ARCH_LIST
+
 docker compose -f docker-compose-cuda.yml build mast3r-cuda "$@"

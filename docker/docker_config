@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+
+validate_mount_path() {
+    if [[ "$1" == *:* || "$1" == *$'\n'* ]]; then
+        echo "Mount paths cannot contain a colon or newline: $1" >&2
+        return 1
+    fi
+}
+
+configure_docker() {
+    # This is a trusted shell configuration file, not a Compose env file.
+    if [[ -f "$SCRIPT_DIR/docker.local.sh" ]]; then
+        source "$SCRIPT_DIR/docker.local.sh"
+    fi
+
+    HOST_MAST3R_IGN_ROOT="$(realpath -e "$SCRIPT_DIR/..")"
+    HOST_DCHAN_ROOT="$(realpath -m "${HOST_DCHAN_ROOT:-$SCRIPT_DIR/../../dchan}")"
+    validate_mount_path "$HOST_MAST3R_IGN_ROOT"
+    validate_mount_path "$HOST_DCHAN_ROOT"
+    GPU_ID="${GPU_ID:-0}"
+
+    export HOST_MAST3R_IGN_ROOT HOST_DCHAN_ROOT GPU_ID
+    export HTTP_PROXY HTTPS_PROXY NO_PROXY http_proxy https_proxy no_proxy
+}

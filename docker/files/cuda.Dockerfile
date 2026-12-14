@@ -1,6 +1,7 @@
 FROM nvcr.io/nvidia/pytorch:25.03-py3
 
 ARG DEBIAN_FRONTEND=noninteractive
+ARG TORCH_CUDA_ARCH_LIST=12.0
 
 # System deps
 RUN apt-get update && apt-get install -y \
@@ -55,7 +56,7 @@ RUN git clone https://github.com/facebookresearch/pytorch3d.git /opt/pytorch3d &
     export USE_CUDA=1 && \
     export FORCE_CUDA=1 && \
     export CUDA_HOME=/usr/local/cuda && \
-    export TORCH_CUDA_ARCH_LIST="12.0" && \
+    export TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST}" && \
     pip install -e .
 
 # for maskformer FB segmentation model
